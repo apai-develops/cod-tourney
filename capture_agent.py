@@ -25,6 +25,11 @@ BACKEND_URL = "http://100.86.214.65:8000/ingest"
 # Seconds between screenshots (configurable).
 CAPTURE_INTERVAL_SECONDS = 30.0
 
+# Top-right crop region for game UI icons (configurable).
+# These values define the crop area as fractions of screen dimensions.
+CROP_TOP_FRACTION = 0.20      # Top 20% of screen height
+CROP_RIGHT_FRACTION = 0.20    # Right 20% of screen width
+
 
 def capture_and_post() -> bool:
     """Capture a screenshot and POST it to the backend.
