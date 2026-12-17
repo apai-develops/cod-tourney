@@ -1,0 +1,15 @@
+PS C:\Users\gpap2\src\cod-tourney> python -m capture
+2026-12-16 19:04:29,671 INFO Starting capture agent: interval=30.0s, backend=http://100.86.214.65:8000/ingest, monitor=1
+2026-12-16 19:04:30,163 INFO HTTP Request: POST http://100.86.214.65:8000/ingest "HTTP/1.1 422 Unprocessable Entity"
+2026-12-16 19:04:30,208 ERROR Capture/send failed: Client error '422 Unprocessable Entity' for url 'http://100.86.214.65:8000/ingest'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/422
+Traceback (most recent call last):
+  File "C:\Users\gpap2\src\cod-tourney\capture\agent.py", line 58, in run_forever
+    self.capture_and_send()
+  File "C:\Users\gpap2\src\cod-tourney\capture\agent.py", line 39, in capture_and_send
+    response.raise_for_status()
+  File "C:\Users\gpap2\AppData\Local\Programs\Python\Python39\lib\site-packages\httpx\_models.py", line 829, in raise_for_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx.HTTPStatusError: Client error '422 Unprocessable Entity' for url 'http://100.86.214.65:8000/ingest'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/422
+2026-12-16 19:04:38,438 INFO Interrupted by user
