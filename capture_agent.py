@@ -28,8 +28,8 @@ CAPTURE_INTERVAL_SECONDS = 30.0
 
 # Top-right crop region for game UI icons (configurable).
 # These values define the crop area as fractions of screen dimensions.
-CROP_TOP_FRACTION = 0.45      # Top 45% of screen height (adjusted to capture top-right quadrant focus area)
-CROP_RIGHT_FRACTION = 0.50    # Right 50% of screen width (right half of screen)
+CROP_TOP_FRACTION = 0.15     # Top 45% of screen height (adjusted to capture top-right quadrant focus area)
+CROP_RIGHT_FRACTION = 0.15    # Right 50% of screen width (right half of screen)
 
 # Directory to save captured screenshots
 CAPTURES_DIR = Path(__file__).parent / "captures"

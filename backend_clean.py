@@ -1,5 +1,6 @@
 """Clean FastAPI backend for extracting numbers from game screenshots using template matching + OCR."""
 
+import json
 import logging
 from pathlib import Path
 from typing import Dict, Optional
@@ -19,6 +20,27 @@ app = FastAPI(title="Game Screenshot Number Extractor", version="1.0.0")
 # Template directory
 TEMPLATES_DIR = Path("templates")
 CAPTURES_DIR = Path("captures")
+
+# Per-element crop boxes, relative to screen size (shared with tools/tune_crops.py).
+CROPS_PATH = Path(__file__).resolve().parent / "crops.json"
+
+
+def load_crop_boxes(width: int, height: int) -> Dict[str, Dict[str, int]]:
+    """Scale crops.json fractions to the given screen size.
+
+    Returns {element: {x, y, w, h}} in pixels so the backend and the tuner
+    agree on where each category's numbers live at any resolution.
+    """
+    data = json.loads(CROPS_PATH.read_text())
+    return {
+        name: {
+            "x": round(b["x_frac"] * width),
+            "y": round(b["y_frac"] * height),
+            "w": round(b["w_frac"] * width),
+            "h": round(b["h_frac"] * height),
+        }
+        for name, b in data["elements"].items()
+    }
 
 
 def load_templates() -> Dict[str, np.ndarray]:

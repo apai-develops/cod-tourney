@@ -46,6 +46,37 @@ MAX_W, MAX_H = 980, 520
 OCR_CONFIG = "--psm 7 -c tessedit_char_whitelist=0123456789"
 
 
+def px_to_frac(box: dict, w: int, h: int) -> dict:
+    """Absolute pixel box -> fractions of screen size."""
+    return {
+        "x_frac": round(box["x"] / w, 6),
+        "y_frac": round(box["y"] / h, 6),
+        "w_frac": round(box["w"] / w, 6),
+        "h_frac": round(box["h"] / h, 6),
+    }
+
+
+def frac_to_px(box: dict, w: int, h: int) -> dict:
+    """Fractions of screen size -> absolute pixel box for this image."""
+    return {
+        "x": round(box["x_frac"] * w),
+        "y": round(box["y_frac"] * h),
+        "w": round(box["w_frac"] * w),
+        "h": round(box["h_frac"] * h),
+    }
+
+
+def load_boxes(image_path: Path, crops_path: Path) -> dict:
+    """Load crop boxes as pixel dicts, honoring crops.json's relative format."""
+    iw, ih = Image.open(image_path).size
+    if crops_path.exists():
+        raw = json.loads(crops_path.read_text())["elements"]
+        if all("x_frac" in b for b in raw.values()):
+            return {name: frac_to_px(b, iw, ih) for name, b in raw.items()}
+        return raw
+    return json.loads(json.dumps(DEFAULTS))
+
+
 def ocr_crop(gray: np.ndarray, box: dict) -> str:
     """Run the backend's OCR pipeline over a crop box. Returns digits or ''."""
     x, y, w, h = box["x"], box["y"], box["w"], box["h"]
@@ -57,11 +88,11 @@ def ocr_crop(gray: np.ndarray, box: dict) -> str:
     return "".join(ch for ch in text if ch.isdigit())
 
 
-def check_headless(image_path: Path) -> int:
-    """Print what OCR sees for each default crop box; 0 if all readable."""
+def check_headless(image_path: Path, crops_path: Path) -> int:
+    """Print what OCR sees for each crop box; 0 if all readable."""
     gray = cv2.cvtColor(cv2.imread(str(image_path), cv2.IMREAD_COLOR), cv2.COLOR_BGR2GRAY)
     ok = True
-    for name, box in DEFAULTS.items():
+    for name, box in load_boxes(image_path, crops_path).items():
         digits = ocr_crop(gray, box)
         print(f"{name:14} box={box}  ocr={digits!r}")
         ok = ok and bool(digits)
@@ -74,11 +105,20 @@ class TunerApp:
         self.root = root
         self.image_path = image_path
         self.crops_path = crops_path
-        self.crops = json.loads(crops_path.read_text())["elements"] if crops_path.exists() else json.loads(json.dumps(DEFAULTS))
+        self._load_image()
+        self.fracs = None
+        if crops_path.exists():
+            raw = json.loads(crops_path.read_text())["elements"]
+            if all("x_frac" in b for b in raw.values()):
+                self.fracs = raw
+                self.crops = {n: frac_to_px(b, self.iw, self.ih) for n, b in raw.items()}
+            else:
+                self.crops = raw
+        else:
+            self.crops = json.loads(json.dumps(DEFAULTS))
         self.sel = 0
         self.move_mode = True
         self.feedback = {name: "" for name in self.crops}
-        self._load_image()
 
         self.status = tk.Label(root, anchor="w", font=("Menlo", 13), bg="#1b1b1b", fg="#eee")
         self.status.pack(fill="x")
@@ -96,6 +136,7 @@ class TunerApp:
     def _load_image(self) -> None:
         self.img = Image.open(self.image_path).convert("RGB")
         iw, ih = self.img.size
+        self.iw, self.ih = iw, ih
         self.scale = min(1.0, MAX_W / iw, MAX_H / ih)
         self.tk_img = ImageTk.PhotoImage(self.img.resize((int(iw * self.scale), int(ih * self.scale)), Image.NEAREST))
         self.gray = cv2.cvtColor(cv2.imread(str(self.image_path), cv2.IMREAD_COLOR), cv2.COLOR_BGR2GRAY)
@@ -109,6 +150,8 @@ class TunerApp:
         _Img.frombytes("RGB", shot.size, shot.rgb).save(out)
         self.image_path = out
         self._load_image()
+        if self.fracs:
+            self.crops = {n: frac_to_px(b, self.iw, self.ih) for n, b in self.fracs.items()}
         self._redraw()
         self._refresh_ocr()
 
@@ -201,24 +244,22 @@ class TunerApp:
                 return
 
     def _save(self) -> None:
-        iw, ih = self.img.size
-        data = {
-            "image": {"width": iw, "height": ih},
-            "elements": self.crops,
-        }
+        # Always store relative to screen size so boxes survive resolution changes.
+        elements = {n: px_to_frac(b, self.iw, self.ih) for n, b in self.crops.items()}
+        data = {"relative_to": {"width": self.iw, "height": self.ih}, "elements": elements}
         self.crops_path.write_text(json.dumps(data, indent=2))
-        print(f"saved {self.crops_path}: {json.dumps(self.crops)}")
+        print(f"saved {self.crops_path}: {json.dumps(elements)}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Tune per-element crop boxes with live OCR feedback.")
     ap.add_argument("--image", type=Path, default=ROOT / "captures" / "screenshot.png")
-    ap.add_argument("--crops", type=Path, default=ROOT / "captures" / "crops.json")
+    ap.add_argument("--crops", type=Path, default=ROOT / "crops.json")
     ap.add_argument("--check", action="store_true", help="headless OCR check, no GUI")
     args = ap.parse_args()
 
     if args.check:
-        raise SystemExit(check_headless(args.image))
+        raise SystemExit(check_headless(args.image, args.crops))
 
     root = tk.Tk()
     root.title("Crop tuner — green box = OCR sees the numbers")
