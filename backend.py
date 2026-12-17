@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
-# Configure logging to show INFO messages
+# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -79,6 +79,7 @@ if __name__ == "__main__":
 
     logger.info("🚀 Starting capture backend server...")
     logger.info(f"📁 Storage directory: {STORAGE_DIR.absolute()}")
-    logger.info("🌐 Server will listen on http://127.0.0.1:8000")
+    # Bind to 0.0.0.0 to accept connections from other machines via Tailscale
+    logger.info("🌐 Server will listen on http://0.0.0.0:8000")
 
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8000)
